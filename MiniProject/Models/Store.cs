@@ -2,18 +2,19 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.Json; 
 
 namespace MiniProject.Models
 {
     internal class Store
     {
         public List<Product> Products { get; set; } = new List<Product>();
+        public List<Order> Orders { get; set; } = new List<Order>();
         private readonly string _filePath = "database.txt";
+        private readonly string _orderFilePath = "Orders.json";
 
-        // 1. Create Product
         public void CreateProduct(string name, decimal price, byte stock)
         {
-            // Şərt: Price və Stock mənfi ola bilməz, Price 0 ola bilməz
             if (price <= 0 || stock < 0)
             {
                 Console.WriteLine("Xəta: Qiymət və ya stok düzgün deyil!");
@@ -22,7 +23,6 @@ namespace MiniProject.Models
 
             Product p = new Product(name, price, stock);
 
-            // Product klassı öz daxilində adın unikal olmasını yoxlayır
             if (!string.IsNullOrEmpty(p.Name))
             {
                 Products.Add(p);
@@ -35,20 +35,18 @@ namespace MiniProject.Models
             }
         }
 
-        // 2. Delete Product
         public void DeleteProduct(int id)
         {
             var product = Products.FirstOrDefault(x => x.Id == id);
             if (product != null)
             {
                 Products.Remove(product);
-                UpdateFile(); // Sildikdən sonra faylı yeniləyirik
+                UpdateFile();
                 Console.WriteLine("Məhsul silindi.");
             }
             else Console.WriteLine("Məhsul tapılmadı.");
         }
 
-        // 3. Get Product By Id
         public void GetProductById(int id)
         {
             var p = Products.FirstOrDefault(x => x.Id == id);
@@ -56,7 +54,6 @@ namespace MiniProject.Models
             else Console.WriteLine("Məhsul tapılmadı.");
         }
 
-        // 4. Show All Products
         public void ShowAllProducts()
         {
             if (Products.Count == 0) { Console.WriteLine("Siyahı boşdur."); return; }
@@ -67,8 +64,7 @@ namespace MiniProject.Models
                 Console.WriteLine($"ID: {p.Id}, Ad: {p.Name}, Qiymət: {p.Price}, Stok: {p.Stock}{status}");
             }
         }
-
-        // 5. Refill Product
+ 
         public void RefillProduct(int id, int amount)
         {
             if (amount < 0) { Console.WriteLine("Xəta: Artım mənfi ola bilməz!"); return; }
@@ -80,21 +76,98 @@ namespace MiniProject.Models
                 UpdateFile();
                 Console.WriteLine("Stok yeniləndi.");
             }
-            else
+            else Console.WriteLine("Product not found. Əsas səhifəyə qayıdılır...");
+        }
+
+        public void OrderProduct()
+        {
+            Console.Write("Email daxil edin: ");
+            string email = Console.ReadLine();
+
+            if (string.IsNullOrEmpty(email) || !email.Contains("@"))
             {
-                Console.WriteLine("Product not found. Əsas səhifəyə qayıdılır...");
+                Console.WriteLine("Xəta: Email düzgün deyil!");
+                return;
+            }
+
+            Order newOrder = new Order(email);
+            bool isOrdering = true;
+
+            while (isOrdering)
+            {
+                Console.Write("Məhsul ID-sini daxil edin (Bitirmək üçün 0): ");
+                if (!int.TryParse(Console.ReadLine(), out int prodId) || prodId == 0) break;
+
+                var product = Products.FirstOrDefault(p => p.Id == prodId);
+                if (product == null)
+                {
+                    Console.WriteLine("Məhsul tapılmadı!");
+                    continue;
+                }
+
+                Console.Write($"Neçə ədəd {product.Name} istəyirsiniz? (Stok: {product.Stock}): ");
+                int count = int.Parse(Console.ReadLine());
+
+                if (count > product.Stock)
+                {
+                    Console.WriteLine("Sifariş heyata kecmir: Kifayət qədər stok yoxdur!");
+                }
+                else
+                {
+                    product.Stock -= (byte)count;
+                    OrderItem item = new OrderItem(product, count);
+                    newOrder.Items.Add(item);
+                    Console.WriteLine("Məhsul səbətə əlavə olundu.");
+                }
+
+                Console.Write("Davam etmək istəyirsiniz? (y/n): ");
+                isOrdering = Console.ReadLine().ToLower() == "y";
+            }
+
+            if (newOrder.Items.Count > 0)
+            {
+                Orders.Add(newOrder);
+                SaveOrdersToJson();
+                UpdateFile();
+                Console.WriteLine("Sifariş yaradıldı və Orders.json faylına yazıldı.");
             }
         }
 
-        // Faylı həmişə siyahıdakı son vəziyyətə görə yeniləyən metod
+     
+        public void ShowAllOrders()
+        {
+            if (Orders.Count == 0) { Console.WriteLine("Sifariş yoxdur."); return; }
+            foreach (var o in Orders)
+            {
+                Console.WriteLine($"ID: {o.Id} | Email: {o.Email} | Total: {o.Total} | Status: {o.Status}");
+            }
+        }
+
+        public void ChangeOrderStatus(int id)
+        {
+            var order = Orders.FirstOrDefault(o => o.Id == id);
+            if (order != null)
+            {
+                Console.WriteLine("Yeni status seçin: 0-Pending, 1-Completed, 2-Canceled");
+                int statusIdx = int.Parse(Console.ReadLine());
+                order.Status = (OrderStatus)statusIdx;
+                SaveOrdersToJson();
+                Console.WriteLine("Status dəyişdirildi.");
+            }
+            else Console.WriteLine("Sifariş tapılmadı.");
+        }
+
         private void UpdateFile()
         {
-            List<string> lines = new List<string>();
-            foreach (var p in Products)
-            {
-                lines.Add($"{p.Id} | {p.Name} | {p.Price} | {p.Stock}");
-            }
+            List<string> lines = Products.Select(p => $"{p.Id} | {p.Name} | {p.Price} | {p.Stock}").ToList();
             File.WriteAllLines(_filePath, lines);
+        }
+
+        private void SaveOrdersToJson()
+        {
+            var options = new JsonSerializerOptions { WriteIndented = true };
+            string json = JsonSerializer.Serialize(Orders, options);
+            File.WriteAllText(_orderFilePath, json);
         }
     }
 }

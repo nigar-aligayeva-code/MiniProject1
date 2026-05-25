@@ -24,6 +24,11 @@ namespace MiniProject.Models
                 return;
             }
 
+            if (product == null)
+            {
+                Console.WriteLine("Xəta: Məhsul tapılmadı!");
+                return;
+            }
             _count++;
             Id = _count;
             Product = product;

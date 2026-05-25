@@ -5,38 +5,31 @@ namespace MiniProject.Models
 {
     internal class Product
     {
-      
         private static int _count = 0;
         private static List<string> _allNames = new List<string>();
-
-        
         private string _name;
         private decimal _price;
         private byte _stock;
-
-       
-        public int Id { get; private set; } 
+        public int Id { get; private set; }
 
         public string Name
         {
             get => _name;
             set
             {
-                
+               
                 if (string.IsNullOrWhiteSpace(value))
                 {
-                    Console.WriteLine("Xəta: Məhsul adı boş ola bilməz!");
                     return;
                 }
 
                 if (_allNames.Contains(value))
                 {
-                    Console.WriteLine($"Xəta: '{value}' adlı məhsul artıq mövcuddur!");
                     return;
                 }
 
                 _name = value;
-                _allNames.Add(value); 
+                _allNames.Add(value);
             }
         }
 
@@ -45,34 +38,40 @@ namespace MiniProject.Models
             get => _price;
             set
             {
-                if (value >= 0)
+                if (value > 0)
                     _price = value;
-                else
-                    Console.WriteLine("Xəta: Qiymət mənfi ola bilməz!");
             }
         }
 
         public byte Stock
         {
             get => _stock;
-            set => _stock = value;
+            set
+            {
+                if (value >= 0)
+                    _stock = value;
+            }
         }
 
-     
         public Product(string name, decimal price, byte stock)
         {
-            _count++;
-            Id = _count; 
-
-            Name = name;
-            Price = price;
-            Stock = stock;
+            if (!string.IsNullOrWhiteSpace(name) && !_allNames.Contains(name) && price > 0)
+            {
+                _count++;
+                Id = _count;
+                Name = name;
+                Price = price;
+                Stock = stock;
+            }
+            
         }
 
-    
         public void PrintInfo()
         {
-            Console.WriteLine($"[ID: {Id}] Ad: {Name} | Qiymət: {Price} AZN | Stok: {Stock} ədəd");
+            if (string.IsNullOrEmpty(Name)) return;
+            string stockStatus = Stock == 0 ? " - Out of Stock" : "";
+            Console.WriteLine($"[ID: {Id}] Ad: {Name} | Qiymət: {Price} AZN | Stok: {Stock}{stockStatus}");
+
         }
     }
 }
